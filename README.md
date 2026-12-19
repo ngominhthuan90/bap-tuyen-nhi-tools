@@ -4,7 +4,7 @@
 
 ## Các công cụ
 
-- **Tài liệu & PDF:** PDF có văn bản → DOCX hoặc XLSX; DOCX/XLSX/XLS → trang in của trình duyệt để chọn “Lưu dưới dạng PDF”.
+- **Tài liệu & PDF:** PDF có văn bản → DOCX hoặc XLSX; DOCX/XLSX/XLS → bản xem trước, sau đó người dùng chủ động chọn “In / Lưu PDF”.
 - **Phòng ảnh:** các bộ lọc màu, ảnh ghép lưới tối đa 12 ảnh và tải PNG (mỗi ảnh tối đa 20 MB, 30 megapixel).
 - **Gọi số gia đình:** hàng đợi dùng chung có mã thành viên và mã quản lý riêng; hiện trạng thái được làm mới thủ công.
 - **Tạo trang từ GitHub:** trang giới thiệu tính năng đang lên kế hoạch. Chưa kết nối hoặc tự chọn repository.
@@ -63,7 +63,7 @@ Workflow không đổi độ hiển thị repository hoặc gói tài khoản. N
 
 - PDF → Word/Excel trích xuất **văn bản có thể chọn được**; PDF scan, ảnh chụp và tài liệu cần OCR chưa được nhận dạng.
 - Chuyển PDF → DOCX ưu tiên văn bản theo trang. Chuyển PDF → XLSX tạo bảng gồm số trang và từng dòng văn bản, không suy đoán cấu trúc bảng gốc.
-- DOCX → PDF đọc phần văn bản; XLSX → PDF đưa các sheet thành bảng. Công cụ mở hộp thoại in của trình duyệt, nơi người dùng chọn “Lưu dưới dạng PDF”. Bố cục, font, ảnh, công thức, bảng phức tạp hoặc phân trang có thể thay đổi; cần kiểm tra lại trước khi sử dụng.
+- DOCX → PDF đọc phần văn bản; XLSX → PDF đưa các sheet thành bảng. Công cụ mở bản xem trước trước, rồi người dùng bấm “In / Lưu PDF” để mở hộp thoại in của trình duyệt. Bố cục, font, ảnh, công thức, bảng phức tạp hoặc phân trang có thể thay đổi; cần kiểm tra lại trước khi sử dụng.
 - Tệp chuyển đổi giới hạn 60 MB. Tệp được đọc cục bộ; website không tải tài liệu lên dịch vụ chuyển đổi bên ngoài.
 - Ảnh ghép tạo lưới đều, tối đa 12 ảnh; hiệu ứng và xuất PNG chạy cục bộ trên thiết bị.
 

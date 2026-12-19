@@ -167,6 +167,14 @@ button:disabled { cursor: not-allowed; }
 .privacy-strip strong { color: #52695a; font-size: 10px; }
 .privacy-strip p { margin: 3px 0 0; color: #8b9a90; font-size: 9px; }
 .privacy-strip-check { display: grid; place-items: center; width: 23px; height: 23px; margin-left: auto; border-radius: 50%; background: #e7f2e9; color: #5f9270; }
+.print-modal-backdrop { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 18px; background: rgba(31,48,38,.56); backdrop-filter: blur(3px); }
+.print-modal { display: grid; grid-template-rows: auto minmax(0,1fr) auto; gap: 12px; width: min(940px, 100%); height: min(900px, 94vh); padding: 17px; border: 1px solid #e5ebe6; border-radius: 13px; background: #f8faf8; box-shadow: 0 18px 60px rgba(22,39,28,.25); }
+.print-modal-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.print-modal-header h2 { margin: 5px 0 0; color: #38493e; font: 700 14px Manrope,sans-serif; }
+.print-close { display: grid; place-items: center; width: 33px; height: 33px; border: 1px solid #e2e9e3; border-radius: 8px; background: #fff; color: #718078; font-size: 21px; line-height: 1; }
+.print-modal iframe { width: 100%; height: 100%; min-height: 0; border: 1px solid #e3e9e3; border-radius: 8px; background: #fff; }
+.print-modal-footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.print-modal-footer > span { color: #7e8d82; font-size: 9px; line-height: 1.5; }
 
 .image-editor { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(260px, .8fr); gap: 15px; }
 .image-stage { position: relative; display: flex; flex-direction: column; min-height: 407px; overflow: hidden; border: 1px solid #e8eeea; border-radius: 12px; background: #fff; }
@@ -361,6 +369,10 @@ button:disabled { cursor: not-allowed; }
   .page-footer { gap: 8px; padding: 0 17px 14px; font-size: 8px; }
   .page-footer span:last-child { max-width: 55%; text-align: right; }
   .document-layout, .image-editor, .queue-layout { grid-template-columns: 1fr; }
+  .print-modal-backdrop { padding: 8px; }
+  .print-modal { width: 100%; height: 94vh; padding: 11px; }
+  .print-modal-footer { align-items: flex-start; flex-direction: column; }
+  .print-modal-footer .button { width: 100%; }
   .guidance-panel { padding: 17px; }
   .guidance-list { grid-template-columns: 1fr 1fr; gap: 10px; }
   .guidance-list li:last-child { grid-column: span 2; }

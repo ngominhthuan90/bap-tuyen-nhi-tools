@@ -4,6 +4,7 @@ import { isQueueConfigured, queueRequest } from "../lib/queue";
 import type { QueueEntry } from "../lib/queue";
 
 type PageId = "home" | "documents" | "images" | "queue" | "github";
+type PrintPreview = { title: string; html: string };
 type IconName = "home" | "file" | "image" | "users" | "github" | "arrow" | "check" | "sparkles" | "clock" | "lock" | "upload" | "download" | "refresh" | "plus" | "chevron";
 
 const navigation: { id: PageId; label: string; icon: IconName }[] = [
@@ -103,13 +104,18 @@ function DocumentsPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState(false);
+  const [printPreview, setPrintPreview] = useState<PrintPreview | null>(null);
+  const [printPreviewReady, setPrintPreviewReady] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const printFrameRef = useRef<HTMLIFrameElement>(null);
   const isPdf = mode !== "office-pdf";
   function chooseFile(event: ChangeEvent<HTMLInputElement>) {
     const next = event.target.files?.[0] ?? null;
     setFile(next);
     setMessage("");
     setError(false);
+    setPrintPreview(null);
+    setPrintPreviewReady(false);
     event.target.value = "";
   }
   async function startConversion() {
@@ -120,7 +126,9 @@ function DocumentsPage() {
     try {
       if (mode === "office-pdf") {
         const converter = await import("../lib/office-to-pdf");
-        await converter.convertOfficeToPdf(file);
+        const preview = await converter.convertOfficeToPdf(file);
+        setPrintPreview(preview);
+        setPrintPreviewReady(false);
       } else if (mode === "pdf-docx") {
         const converter = await import("../lib/pdf-to-word");
         await converter.convertPdfToWord(file);
@@ -129,7 +137,7 @@ function DocumentsPage() {
         await converter.convertPdfToExcel(file);
       }
       setMessage(mode === "office-pdf"
-        ? "Đã mở hộp thoại in. Chọn “Lưu dưới dạng PDF” để tải tài liệu."
+        ? "Bản xem trước đã sẵn sàng. Kiểm tra nội dung rồi chọn “In / Lưu PDF”."
         : "Đã tạo tệp chuyển đổi và tải xuống thiết bị của bạn.");
     } catch (reason) {
       setError(true);
@@ -138,15 +146,25 @@ function DocumentsPage() {
       setBusy(false);
     }
   }
+  function printPreviewDocument() {
+    const printWindow = printFrameRef.current?.contentWindow;
+    if (!printWindow) {
+      setError(true);
+      setMessage("Bản xem trước chưa sẵn sàng. Đóng rồi thử chuyển đổi lại.");
+      return;
+    }
+    printWindow.focus();
+    printWindow.print();
+  }
   return <div className="content">
     <PageHeading eyebrow="TÀI LIỆU & NĂNG SUẤT" title="Tài liệu, thật gọn gàng." description="Chuyển đổi các định dạng phổ biến trực tiếp trên thiết bị của bạn." />
     <div className="document-layout">
       <section className="panel converter-panel">
         <div className="panel-heading"><div><span className="panel-number">01</span><h2>Chuyển đổi tài liệu</h2></div><span className="local-badge"><Icon name="lock" size={14} /> Xử lý tại máy</span></div>
         <div className="mode-tabs" role="tablist" aria-label="Chọn kiểu chuyển đổi">
-          <button className={mode === "pdf-docx" ? "selected" : ""} disabled={busy} onClick={() => { setMode("pdf-docx"); setFile(null); setMessage(""); setError(false); }}>PDF sang Word</button>
-          <button className={mode === "pdf-xlsx" ? "selected" : ""} disabled={busy} onClick={() => { setMode("pdf-xlsx"); setFile(null); setMessage(""); setError(false); }}>PDF sang Excel</button>
-          <button className={mode === "office-pdf" ? "selected" : ""} disabled={busy} onClick={() => { setMode("office-pdf"); setFile(null); setMessage(""); setError(false); }}>Word / Excel sang PDF</button>
+          <button className={mode === "pdf-docx" ? "selected" : ""} disabled={busy} onClick={() => { setMode("pdf-docx"); setFile(null); setMessage(""); setError(false); setPrintPreview(null); setPrintPreviewReady(false); }}>PDF sang Word</button>
+          <button className={mode === "pdf-xlsx" ? "selected" : ""} disabled={busy} onClick={() => { setMode("pdf-xlsx"); setFile(null); setMessage(""); setError(false); setPrintPreview(null); setPrintPreviewReady(false); }}>PDF sang Excel</button>
+          <button className={mode === "office-pdf" ? "selected" : ""} disabled={busy} onClick={() => { setMode("office-pdf"); setFile(null); setMessage(""); setError(false); setPrintPreview(null); setPrintPreviewReady(false); }}>Word / Excel sang PDF</button>
         </div>
         <div className="conversion-flow"><div className="format-chip input-format"><span>{isPdf ? "PDF" : "DOCX / XLSX"}</span><small>TỆP GỐC</small></div><div className="flow-line"><span><Icon name="arrow" size={17} /></span></div><div className="format-chip output-format"><span>{mode === "pdf-docx" ? "DOCX" : mode === "pdf-xlsx" ? "XLSX" : "PDF"}</span><small>ĐẦU RA</small></div></div>
         <input ref={inputRef} className="visually-hidden" type="file" accept={isPdf ? ".pdf,application/pdf" : ".docx,.xlsx,.xls"} onChange={chooseFile} />
@@ -165,6 +183,13 @@ function DocumentsPage() {
       </aside>
     </div>
     <div className="privacy-strip"><span className="privacy-strip-icon"><Icon name="lock" size={17} /></span><div><strong>Riêng tư ngay từ thiết kế</strong><p>Tài liệu không rời khỏi trình duyệt của bạn trong quá trình xử lý.</p></div><span className="privacy-strip-check"><Icon name="check" size={18} /></span></div>
+    {printPreview && <div className="print-modal-backdrop">
+      <section className="print-modal" role="dialog" aria-modal="true" aria-labelledby="print-preview-title">
+        <header className="print-modal-header"><div><div className="eyebrow">BẢN XEM TRƯỚC</div><h2 id="print-preview-title">{printPreview.title}</h2></div><button className="print-close" onClick={() => { setPrintPreview(null); setPrintPreviewReady(false); }} aria-label="Đóng bản xem trước">×</button></header>
+        <iframe ref={printFrameRef} title={`Bản xem trước ${printPreview.title}`} srcDoc={printPreview.html} onLoad={() => setPrintPreviewReady(true)} />
+        <footer className="print-modal-footer"><span>Kiểm tra nội dung, sau đó chọn “Lưu dưới dạng PDF” trong hộp thoại in.</span><button className="button button-primary" disabled={!printPreviewReady} onClick={printPreviewDocument}><Icon name="download" size={16} /> In / Lưu PDF</button></footer>
+      </section>
+    </div>}
   </div>;
 }
 

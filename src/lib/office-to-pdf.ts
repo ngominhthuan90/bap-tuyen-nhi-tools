@@ -44,9 +44,6 @@ export async function convertOfficeToPdf(file: File) {
     ? Boolean(parsed.text.trim())
     : parsed.sheets.some(({ rows }) => rows.length > 0);
   if (!hasContent) throw new Error("Tài liệu không có nội dung để chuyển đổi.");
-  const frame = window.document.createElement("iframe");
-  frame.title = "Bản xem trước để in hoặc lưu thành PDF";
-  frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0";
   const printHtml = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>${escapeHtml(baseName(file.name))}</title><style>
     @page{size:A4;margin:18mm}*{box-sizing:border-box}body{font:11pt/1.6 Arial,"Segoe UI",sans-serif;color:#202720}
     h1{font-size:18pt;margin:0 0 18pt}h2{font-size:14pt;margin:20pt 0 8pt;break-after:avoid}
@@ -54,13 +51,6 @@ export async function convertOfficeToPdf(file: File) {
     th,td{border:1px solid #cfd8d0;padding:5pt;text-align:left;vertical-align:top;overflow-wrap:anywhere}
     th{background:#edf4ee;font-weight:700}tr{break-inside:avoid}
     @media screen{body{max-width:780px;margin:32px auto;padding:32px;background:#fff;box-shadow:0 2px 20px #0001}}
-  </style></head><body><h1>${escapeHtml(baseName(file.name))}</h1>${content}<script>window.onload=()=>{window.focus();window.print()};window.onafterprint=()=>parent.postMessage("bap-print-finished","*");</script></body></html>`;
-  const removeFrame = () => frame.remove();
-  window.addEventListener("message", function onFinished(event) {
-    if (event.source !== frame.contentWindow || event.data !== "bap-print-finished") return;
-    window.removeEventListener("message", onFinished);
-    removeFrame();
-  });
-  window.document.body.append(frame);
-  frame.srcdoc = printHtml;
+  </style></head><body><h1>${escapeHtml(baseName(file.name))}</h1>${content}</body></html>`;
+  return { title: baseName(file.name), html: printHtml };
 }
