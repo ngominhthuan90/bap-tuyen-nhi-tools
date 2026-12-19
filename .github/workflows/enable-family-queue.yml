@@ -1,0 +1,135 @@
+name: Enable family queue and deploy Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      ALLOWED_ORIGINS: ${{ vars.ALLOWED_ORIGINS }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate required configuration
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          FAMILY_MEMBER_CODE: ${{ secrets.FAMILY_MEMBER_CODE }}
+          FAMILY_MANAGER_CODE: ${{ secrets.FAMILY_MANAGER_CODE }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+
+          required=(
+            SUPABASE_PROJECT_REF
+            ALLOWED_ORIGINS
+            SUPABASE_ACCESS_TOKEN
+            SUPABASE_DB_PASSWORD
+            FAMILY_MEMBER_CODE
+            FAMILY_MANAGER_CODE
+            VITE_SUPABASE_URL
+            VITE_SUPABASE_ANON_KEY
+          )
+          for name in "${required[@]}"; do
+            value="${!name:-}"
+            if [[ -z "${value//[[:space:]]/}" ]]; then
+              echo "::error::Required repository secret or variable is missing: $name"
+              exit 1
+            fi
+          done
+          if [[ "$SUPABASE_PROJECT_REF" != "ordbrfnbzspechxhuewq" ]]; then
+            echo "::error::SUPABASE_PROJECT_REF must match the configured family-tools project."
+            exit 1
+          fi
+
+          if [[ ${#FAMILY_MEMBER_CODE} -lt 16 ]]; then
+            echo "::error::FAMILY_MEMBER_CODE must contain at least 16 characters."
+            exit 1
+          fi
+          if [[ ${#FAMILY_MANAGER_CODE} -lt 16 ]]; then
+            echo "::error::FAMILY_MANAGER_CODE must contain at least 16 characters."
+            exit 1
+          fi
+          if [[ "$FAMILY_MEMBER_CODE" == "$FAMILY_MANAGER_CODE" ]]; then
+            echo "::error::FAMILY_MEMBER_CODE and FAMILY_MANAGER_CODE must be different."
+            exit 1
+          fi
+
+          normalized_origins="${ALLOWED_ORIGINS//[[:space:]]/}"
+          if [[ ",$normalized_origins," != *",https://ngominhthuan90.github.io,"* ]]; then
+            echo "::error::ALLOWED_ORIGINS must include https://ngominhthuan90.github.io."
+            exit 1
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: latest
+
+      - name: Apply database migrations
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          supabase link --project-ref "$SUPABASE_PROJECT_REF"
+          supabase --yes db push
+
+      - name: Configure and deploy family queue function
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          FAMILY_MEMBER_CODE: ${{ secrets.FAMILY_MEMBER_CODE }}
+          FAMILY_MANAGER_CODE: ${{ secrets.FAMILY_MANAGER_CODE }}
+        run: |
+          set -euo pipefail
+          supabase --yes secrets set \
+            "FAMILY_MEMBER_CODE=$FAMILY_MEMBER_CODE" \
+            "FAMILY_MANAGER_CODE=$FAMILY_MANAGER_CODE" \
+            "ALLOWED_ORIGINS=$ALLOWED_ORIGINS" \
+            --project-ref "$SUPABASE_PROJECT_REF"
+          supabase --yes functions deploy family-queue \
+            --project-ref "$SUPABASE_PROJECT_REF"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build website
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -27,37 +27,51 @@ VITE_SUPABASE_ANON_KEY=<supabase-publishable-or-anon-key>
 
 Không đặt `service_role`, mã thành viên hoặc mã quản lý trong biến `VITE_*`: các giá trị đó sẽ bị đóng gói và công khai trong website. Khi chưa có hai biến Supabase công khai, hàng đợi hiện rõ trạng thái chưa cấu hình và không giả lập thành công.
 
-## Bật hàng đợi Supabase
+## Bật hàng đợi Supabase bằng GitHub Actions
 
-1. Tạo Supabase project riêng và cài Supabase CLI. Chạy `supabase login`, liên kết project bằng `supabase link --project-ref <project-ref>`, rồi áp dụng migration trong `supabase/migrations/`.
-2. Tạo **hai mã độc lập, ngẫu nhiên tối thiểu 16 ký tự** (nên dùng 32 ký tự từ trình quản lý mật khẩu). Mã thành viên cho phép tham gia/xem hàng đợi; mã quản lý cho phép xem, gọi lượt và hoàn tất lượt. Không lưu mã vào Git.
-3. Đặt secrets cho Edge Function; URL và service-role key được môi trường Supabase cung cấp cho Function:
+Workflow `.github/workflows/enable-family-queue.yml` chỉ chạy thủ công. Khi bạn chủ động chọn chạy, nó sẽ kiểm tra cấu hình (không in giá trị), liên kết đúng Supabase project, áp dụng migration, cập nhật secrets cho Edge Function, triển khai `family-queue`, rồi build và deploy website lên GitHub Pages. Workflow không được chạy tự động khi push và không thay đổi visibility của repository.
 
-   ```sh
-   supabase secrets set FAMILY_MEMBER_CODE="<mã-thành-viên>" FAMILY_MANAGER_CODE="<mã-quản-lý>" ALLOWED_ORIGINS="http://localhost:5173,https://ngominhthuan90.github.io"
-   ```
+### 1. Chuẩn bị Supabase
 
-   `ALLOWED_ORIGINS` là danh sách origin, ngăn cách bằng dấu phẩy; chỉ ghi scheme + hostname, không thêm đường dẫn `/bap-tuyen-nhi-tools/`. Bỏ origin local khỏi danh sách sau khi không còn phát triển cục bộ.
-4. Triển khai hàm và migration:
+- Tạo project Supabase hoặc xác nhận bạn có quyền quản trị project ref `ordbrfnbzspechxhuewq`.
+- Tạo **hai mã độc lập, ngẫu nhiên**, mỗi mã ít nhất 16 ký tự (khuyến nghị 32 ký tự do trình quản lý mật khẩu tạo). Một mã thành viên và một mã quản lý; không dùng cùng một mã.
+- Lấy URL và public key của project từ **Supabase Dashboard → Project Settings → API**. Dùng publishable key mới hoặc legacy `anon` key; không dùng `service_role` key.
+- Lấy database password đã tạo khi khởi tạo project. Nếu không nhớ, đặt lại trong **Project Settings → Database**.
+- Tạo Supabase personal access token tại **Supabase Dashboard → Account → Access Tokens**. Dùng token có quyền tối thiểu cần thiết cho project. Không gửi token qua chat.
 
-   ```sh
-   supabase db push
-   supabase functions deploy family-queue
-   ```
+### 2. Thêm GitHub Actions secrets và variables
 
-5. Đặt `VITE_SUPABASE_URL` và `VITE_SUPABASE_ANON_KEY` trong `.env.local` để chạy local. Trong GitHub repository, thêm cùng tên vào **Settings → Secrets and variables → Actions → Repository secrets** để workflow có thể nhúng endpoint/key công khai vào bản build.
+Trong repository, mở **Settings → Secrets and variables → Actions**. Thêm các mục dưới **Repository secrets**:
 
-`SUPABASE_SERVICE_ROLE_KEY`, `FAMILY_MEMBER_CODE` và `FAMILY_MANAGER_CODE` chỉ được dùng phía Supabase Edge Function; tuyệt đối không đặt chúng trong GitHub Pages build secrets có tiền tố `VITE_`, `.env.example`, hoặc source code. Bảng bật RLS, không cấp quyền cho `anon`/`authenticated`; Edge Function kiểm tra mã trước khi đọc hoặc thay đổi dữ liệu. Dữ liệu hàng đợi là tên hiển thị và lượt chờ; chỉ chia sẻ mã với người trong gia đình.
+| Secret | Giá trị |
+|---|---|
+| `SUPABASE_ACCESS_TOKEN` | Supabase personal access token |
+| `SUPABASE_DB_PASSWORD` | Database password của project Supabase |
+| `FAMILY_MEMBER_CODE` | Mã thành viên ngẫu nhiên, tối thiểu 16 ký tự |
+| `FAMILY_MANAGER_CODE` | Mã quản lý riêng, khác mã thành viên và tối thiểu 16 ký tự |
+| `VITE_SUPABASE_URL` | Project URL từ Supabase Dashboard → Project Settings → API |
+| `VITE_SUPABASE_ANON_KEY` | Publishable key hoặc legacy `anon` key của project |
 
-## GitHub Pages cho repository riêng tư
+Thêm các mục dưới **Repository variables** (không phải secrets):
 
-Workflow `.github/workflows/deploy-pages.yml` build khi có thay đổi trên `main` hoặc khi chạy thủ công. Sau khi tài khoản có gói hỗ trợ GitHub Pages cho repository riêng tư:
+| Variable | Giá trị |
+|---|---|
+| `SUPABASE_PROJECT_REF` | `ordbrfnbzspechxhuewq` |
+| `ALLOWED_ORIGINS` | `https://ngominhthuan90.github.io` |
 
-1. Mở **Settings → Pages** của repository và chọn **GitHub Actions** làm nguồn triển khai.
-2. Đảm bảo workflow có quyền ghi Pages và tạo deployment environment `github-pages` (GitHub có thể yêu cầu xác nhận lần đầu).
-3. Đưa thay đổi lên `main`; địa chỉ mặc định dự kiến là `https://ngominhthuan90.github.io/bap-tuyen-nhi-tools/`.
+`ALLOWED_ORIGINS` là danh sách origin phân cách bằng dấu phẩy. Chỉ ghi scheme + hostname, không thêm đường dẫn `/bap-tuyen-nhi-tools/` hay dấu `/` cuối. Có thể thêm `http://localhost:5173` để thử local; xóa origin local khi không còn cần. Workflow kiểm tra origin GitHub Pages bắt buộc trước khi thay đổi Supabase.
 
-Workflow không đổi độ hiển thị repository hoặc gói tài khoản. Nếu Pages chưa được phép cho repository riêng tư, hãy hoàn tất nâng cấp gói trước khi bật deployment.
+Không đặt `SUPABASE_SERVICE_ROLE_KEY` làm GitHub secret: Supabase cung cấp key này sẵn trong môi trường Edge Function. Workflow chỉ đưa hai mã truy cập và `ALLOWED_ORIGINS` vào Supabase Function secrets; các mã truy cập không được đưa vào bản build frontend. `VITE_SUPABASE_URL` và public key sẽ xuất hiện trong bundle website theo thiết kế của Supabase; chúng không phải khóa quản trị.
+
+### 3. Bật Pages và chạy khi đã sẵn sàng
+
+1. Nếu chưa cấu hình, mở **Settings → Pages** và chọn **GitHub Actions** làm nguồn triển khai.
+2. Mở tab **Actions**, chọn **Enable family queue and deploy Pages**, bấm **Run workflow** trên nhánh `main`.
+3. Chờ các bước áp dụng migration, triển khai Edge Function, build và deploy Pages hoàn tất. Chỉ chạy sau khi đã thêm đủ secrets và variables. Nếu bước kiểm tra cấu hình thất bại, workflow sẽ dừng trước khi kết nối Supabase.
+
+Workflow `.github/workflows/deploy-pages.yml` vẫn dùng được để build/deploy Pages thủ công mà không thay đổi Supabase. Địa chỉ website là `https://ngominhthuan90.github.io/bap-tuyen-nhi-tools/`.
+
+Bảng bật RLS, không cấp quyền cho `anon`/`authenticated`; Edge Function kiểm tra mã trước khi đọc hoặc thay đổi dữ liệu. Dữ liệu hàng đợi là tên hiển thị và lượt chờ; chỉ chia sẻ mã với người trong gia đình. Khi chạy local, tiếp tục dùng `.env.local` cho `VITE_SUPABASE_URL` và `VITE_SUPABASE_ANON_KEY`; không đưa mã thành viên, mã quản lý hoặc service-role key vào biến `VITE_*`, Git hay source code.
 
 ## Giới hạn chuyển đổi
 
