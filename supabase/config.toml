@@ -1,0 +1,2 @@
+[functions.family-queue]
+verify_jwt = false
